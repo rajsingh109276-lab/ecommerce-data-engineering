@@ -272,3 +272,182 @@ The datasets contain several characteristics that need attention during transfor
 7. Orders without corresponding item records.
 
 These findings will guide the cleaning, validation, and transformation processes in the Bronze, Silver, and Gold layers of the project.
+
+
+
+### Orders - Silver Layer Data Quality Findings
+
+**Issue: Missing timestamps in delivered orders**
+
+Investigation identified 23 delivered orders with at least one missing timestamp.
+
+| Column | Missing values |
+|---|---:|
+| order_approved_at | 14 |
+| order_delivered_carrier_date | 2 |
+| order_delivered_customer_date | 8 |
+
+**Analysis:**
+These missing timestamps are unusual because the affected orders have a `delivered` status. Some records contain subsequent delivery events despite missing earlier timestamps.
+
+**Decision for Silver Layer:**
+- Preserve all affected orders.
+- Do not fill missing timestamps with estimated or artificial values.
+- Do not delete these records.
+- Retain null values and document them as data-quality anomalies.
+
+**Status:** Investigated - cleaning decision established.
+
+
+
+### Products - Silver Layer Data Quality Findings
+
+**1. Missing category and descriptive attributes**
+
+Investigation identified 610 products with missing values in all four columns:
+- `product_category_name`
+- `product_name_lenght`
+- `product_description_lenght`
+- `product_photos_qty`
+
+Most of these products still have physical measurements available.
+
+**2. Missing physical attributes**
+
+Two products were found with missing values in:
+- `product_weight_g`
+- `product_length_cm`
+- `product_height_cm`
+- `product_width_cm`
+
+Further investigation revealed:
+- One product has its category and descriptive attributes available.
+- One product has only its `product_id` populated, with all other attributes missing.
+
+**3. Relationship investigation**
+
+Both products appear in the Order Items dataset:
+
+| Product | Order-item records |
+|---|---:|
+| `09ff539a621711667c43eba6a3bd8466` | 1 |
+| `5eb564652db742ff8f28759cd8d2652a` | 17 |
+
+**Decision for Silver Layer:**
+- Preserve all 32,951 product records.
+- Retain missing descriptive attributes as null.
+- Retain available physical measurements.
+- Do not invent missing weights or dimensions.
+- Preserve both products because they are referenced by order-item records.
+
+**Status:** Investigated - cleaning decision established.
+
+
+
+### Reviews - Silver Layer Data Quality Findings
+
+**1. Missing review comments**
+
+Investigation identified 56,518 reviews where both `review_comment_title` and `review_comment_message` are missing.
+
+All these records still contain valid review scores.
+
+**Decision:**
+- Preserve all review records.
+- Retain missing comments as null.
+- Do not treat missing comments as invalid reviews.
+
+**2. Repeated review IDs**
+
+Investigation identified:
+- 789 review IDs appearing more than once.
+- 764 IDs associated with 2 different orders.
+- 25 IDs associated with 3 different orders.
+
+Further investigation revealed that repeated IDs have identical review scores and comment details, but are associated with different orders.
+
+Additionally, there are zero completely duplicated rows across all columns.
+
+**Decision:**
+- Preserve all 99,224 review records.
+- Do not remove repeated review IDs.
+- Preserve all order-review relationships.
+- Document repeated IDs as a data-quality anomaly.
+
+**Status:** Investigated - cleaning decision established.
+
+
+
+### Geolocation - Silver Layer Data Quality Findings
+
+**1. Exact duplicate records**
+
+Investigation identified 261,831 exact duplicate rows across all five columns.
+
+- Original records: 1,000,163
+- Records after removing exact duplicates: 738,332
+
+**2. Repeated postal-code prefixes**
+
+The dataset contains 19,015 unique postal-code prefixes.
+
+Repeated prefixes are expected because a postal-code area can contain multiple geographical coordinates.
+
+For example, prefix `24220` has:
+- 410 unique latitude values
+- 411 unique longitude values
+- 2 unique city values
+- 1 unique state value
+
+**Decision for Silver Layer:**
+- Remove exact duplicate rows.
+- Preserve different coordinates associated with the same postal-code prefix.
+- Do not deduplicate using postal-code prefix alone.
+
+**Status:** Investigated - cleaning decision established.
+
+
+
+### Silver Layer Processing
+
+- Created `order_items_silver` as a copy of the Bronze dataset.
+- Checked the composite key (`order_id`, `order_item_id`): no duplicate combinations found.
+- Confirmed that all columns have zero missing values.
+- Converted `shipping_limit_date` from string to datetime.
+- `price` and `freight_value` were already in float format.
+- Preserved repeated `order_id` values because one order can contain multiple items.
+
+**Final validation:**
+- Rows: 112,650
+- Columns: 7
+- Duplicate composite keys: 0
+- Missing values: 0
+
+**Output:** `order_items_silver.parquet`
+
+
+
+### Silver Layer Processing
+
+- Created `payments_silver` as a copy of the Bronze dataset.
+- Found 4,446 repeated `order_id` entries. Preserved them because one order can have multiple payment records.
+- Confirmed that all five columns have zero missing values.
+- Verified the payment type distribution:
+  - Credit card: 76,795
+  - Boleto: 19,784
+  - Voucher: 5,775
+  - Debit card: 1,529
+  - Not defined: 3
+- Confirmed that all data types were appropriate. No conversion was required.
+- Preserved the anomaly of one delivered order without a corresponding payment record.
+
+**Final validation:**
+- Rows: 103,886
+- Columns: 5
+- Missing values: 0
+- Repeated order IDs: preserved
+
+**Output:** `payments_silver.parquet`
+
+
+
