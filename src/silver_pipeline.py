@@ -1,5 +1,6 @@
-
 from src.config import BRONZE_PATH, SILVER_PATH
+
+from src.logger import get_logger
 
 from src.transformations.spark_silver_transformations import (
     transform_customers,
@@ -13,10 +14,12 @@ from src.transformations.spark_silver_transformations import (
     transform_category_translation
 )
 
+logger = get_logger("silver_pipeline")
+
 
 def run_silver_pipeline(spark):
 
-    print("\n========== SILVER PIPELINE ==========")
+    logger.info("========== SILVER PIPELINE ==========")
 
     SILVER_PATH.mkdir(parents=True, exist_ok=True)
 
@@ -61,7 +64,7 @@ def run_silver_pipeline(spark):
 
     for dataset_name, (source_file, transformation) in datasets.items():
 
-        print(f"\nProcessing: {dataset_name}")
+        logger.info("Processing: %s", dataset_name)
 
         input_path = BRONZE_PATH / source_file
         output_path = SILVER_PATH / f"{dataset_name}_silver"
@@ -78,14 +81,21 @@ def run_silver_pipeline(spark):
         saved_df = spark.read.parquet(str(output_path))
         silver_count = saved_df.count()
 
-        print(f"Bronze rows: {bronze_count}")
-        print(f"Silver rows: {silver_count}")
+        logger.info("Bronze rows: %s", bronze_count)
+        logger.info("Silver rows: %s", silver_count)
 
         if silver_count != bronze_count and dataset_name != "geolocation":
+            logger.error(
+                "Row count mismatch for %s. Bronze: %s, Silver: %s",
+                dataset_name,
+                bronze_count,
+                silver_count
+            )
+
             raise ValueError(
                 f"Row count mismatch for {dataset_name}"
             )
 
-        print(f"{dataset_name}: SUCCESS")
+        logger.info("%s: SUCCESS", dataset_name)
 
-    print("\nSilver pipeline completed successfully!")
+    logger.info("Silver pipeline completed successfully!")

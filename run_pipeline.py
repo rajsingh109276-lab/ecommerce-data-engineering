@@ -1,4 +1,6 @@
+
 from src.config import RAW_PATH, BRONZE_PATH
+from src.logger import get_logger
 
 from src.ingestion.bronze_ingestion import (
     ingest_to_bronze,
@@ -10,9 +12,12 @@ from src.silver_pipeline import run_silver_pipeline
 from src.gold_pipeline import run_gold_pipeline
 
 
+logger = get_logger("main_pipeline")
+
+
 def run_bronze():
 
-    print("\n========== BRONZE PIPELINE ==========")
+    logger.info("========== BRONZE PIPELINE ==========")
 
     BRONZE_PATH.mkdir(parents=True, exist_ok=True)
 
@@ -21,9 +26,12 @@ def run_bronze():
     )
 
     if not raw_files:
+        logger.error("No CSV files found in %s", RAW_PATH)
         raise FileNotFoundError(
             f"No CSV files found in {RAW_PATH}"
         )
+
+    logger.info("Found %s CSV files for ingestion", len(raw_files))
 
     ingestion_logs = []
 
@@ -49,20 +57,25 @@ def run_bronze():
     ]
 
     if failed_files:
+        logger.error(
+            "Bronze ingestion failed for: %s",
+            ", ".join(failed_files)
+        )
         raise RuntimeError(
             f"Bronze ingestion failed for: {', '.join(failed_files)}"
         )
 
-    print(
-        f"\nBronze completed: {len(ingestion_logs)} files processed."
+    logger.info(
+        "Bronze completed: %s files processed successfully",
+        len(ingestion_logs)
     )
 
 
 def main():
 
-    print("\n====================================")
-    print(" OLIST E-COMMERCE DATA ENGINEERING ")
-    print("====================================")
+    logger.info("====================================")
+    logger.info(" OLIST E-COMMERCE DATA ENGINEERING ")
+    logger.info("====================================")
 
     spark = None
 
@@ -72,6 +85,7 @@ def main():
         run_bronze()
 
         # 2. Create one shared Spark session
+        logger.info("Creating Spark session...")
         spark = get_spark_session()
 
         # 3. Silver transformations
@@ -80,20 +94,19 @@ def main():
         # 4. Gold transformations
         run_gold_pipeline(spark)
 
-        print("\n====================================")
-        print(" COMPLETE PIPELINE SUCCESSFUL ")
-        print("====================================")
+        logger.info("====================================")
+        logger.info(" COMPLETE PIPELINE SUCCESSFUL ")
+        logger.info("====================================")
 
-    except Exception as error:
-
-        print(f"\nPIPELINE FAILED: {error}")
+    except Exception:
+        logger.exception("Pipeline failed")
         raise
 
     finally:
 
         if spark is not None:
             spark.stop()
-            print("\nSpark session stopped.")
+            logger.info("Spark session stopped.")
 
 
 if __name__ == "__main__":

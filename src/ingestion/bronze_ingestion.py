@@ -3,6 +3,11 @@ import os
 import pandas as pd
 from datetime import datetime
 
+from src.logger import get_logger
+
+
+logger = get_logger("bronze_ingestion")
+
 
 def ingest_to_bronze(file_name, raw_path, bronze_path):
 
@@ -22,10 +27,14 @@ def ingest_to_bronze(file_name, raw_path, bronze_path):
         status = "SUCCESS"
         row_count = df.shape[0]
 
-        print(f"Successfully ingested: {file_name}")
+        logger.info(
+            "Successfully ingested %s | Rows: %s",
+            file_name,
+            row_count
+        )
 
-    except Exception as e:
-        print(f"Failed to ingest {file_name}: {e}")
+    except Exception:
+        logger.exception("Failed to ingest %s", file_name)
 
     ingestion_record = {
         "source_file": file_name,
@@ -46,6 +55,6 @@ def save_ingestion_log(ingestion_logs, bronze_path):
 
     ingestion_logs_df.to_parquet(log_file_path, index=False)
 
-    print("Ingestion log saved successfully!")
+    logger.info("Ingestion log saved successfully!")
 
     return ingestion_logs_df
