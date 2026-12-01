@@ -1,5 +1,4 @@
-
-from pathlib import Path
+from src.config import RAW_PATH, BRONZE_PATH
 
 from src.ingestion.bronze_ingestion import (
     ingest_to_bronze,
@@ -9,12 +8,6 @@ from src.ingestion.bronze_ingestion import (
 from src.spark_session import get_spark_session
 from src.silver_pipeline import run_silver_pipeline
 from src.gold_pipeline import run_gold_pipeline
-
-
-PROJECT_ROOT = Path(__file__).resolve().parent
-
-RAW_PATH = PROJECT_ROOT / "data" / "raw"
-BRONZE_PATH = PROJECT_ROOT / "data" / "bronze"
 
 
 def run_bronze():

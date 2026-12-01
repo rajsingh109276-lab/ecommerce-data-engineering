@@ -1,5 +1,8 @@
-
-from pathlib import Path
+from src.config import (
+    SILVER_PATH,
+    GOLD_PATH,
+    EXPECTED_GOLD_ROW_COUNTS
+)
 
 from src.transformations.spark_gold_transformations import (
     transform_gold_orders,
@@ -8,12 +11,6 @@ from src.transformations.spark_gold_transformations import (
     transform_gold_customers,
     transform_gold_sellers
 )
-
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-SILVER_PATH = PROJECT_ROOT / "data" / "silver"
-GOLD_PATH = PROJECT_ROOT / "data" / "gold"
 
 
 def run_gold_pipeline(spark):
@@ -59,20 +56,23 @@ def run_gold_pipeline(spark):
         sellers, order_items
     )
 
-    # 3. Write Gold datasets
+
+    # 3. Prepare Gold datasets with expected row counts
+
+    gold_datasets = {
+        "gold_orders": (gold_orders, EXPECTED_GOLD_ROW_COUNTS["gold_orders"]),
+        "gold_sales": (gold_sales, EXPECTED_GOLD_ROW_COUNTS["gold_sales"]),
+        "gold_products": (gold_products, EXPECTED_GOLD_ROW_COUNTS["gold_products"]),
+        "gold_customers": (gold_customers, EXPECTED_GOLD_ROW_COUNTS["gold_customers"]),
+        "gold_sellers": (gold_sellers, EXPECTED_GOLD_ROW_COUNTS["gold_sellers"])
+    }
+
     print("\nWriting Gold datasets...")
 
     GOLD_PATH.mkdir(parents=True, exist_ok=True)
 
-    gold_datasets = {
-        "gold_orders": (gold_orders, 99441),
-        "gold_sales": (gold_sales, 99441),
-        "gold_products": (gold_products, 32951),
-        "gold_customers": (gold_customers, 96096),
-        "gold_sellers": (gold_sellers, 3095)
-    }
+    # 4. Write and validate Gold outputs
 
-    # 4. Validate written outputs
     print("\n========== GOLD VALIDATION ==========")
 
     for dataset_name, (dataframe, expected_count) in gold_datasets.items():

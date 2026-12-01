@@ -1,5 +1,5 @@
 
-from pathlib import Path
+from src.config import BRONZE_PATH, SILVER_PATH
 
 from src.transformations.spark_silver_transformations import (
     transform_customers,
@@ -12,12 +12,6 @@ from src.transformations.spark_silver_transformations import (
     transform_geolocation,
     transform_category_translation
 )
-
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-BRONZE_PATH = PROJECT_ROOT / "data" / "bronze"
-SILVER_PATH = PROJECT_ROOT / "data" / "silver"
 
 
 def run_silver_pipeline(spark):
