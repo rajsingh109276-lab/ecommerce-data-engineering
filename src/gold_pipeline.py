@@ -1,7 +1,5 @@
 
-import os
-
-from pyspark.sql import SparkSession
+from pathlib import Path
 
 from src.transformations.spark_gold_transformations import (
     transform_gold_orders,
@@ -12,135 +10,91 @@ from src.transformations.spark_gold_transformations import (
 )
 
 
-def run_gold_pipeline():
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-    project_root = os.getcwd()
+SILVER_PATH = PROJECT_ROOT / "data" / "silver"
+GOLD_PATH = PROJECT_ROOT / "data" / "gold"
 
-    silver_path = os.path.join(project_root, "data", "silver")
-    gold_path = os.path.join(project_root, "data", "gold")
 
-    spark = (
-        SparkSession.builder
-        .appName("Olist-Gold-Pipeline")
-        .master("local[*]")
-        .getOrCreate()
+def run_gold_pipeline(spark):
+
+    print("\n========== GOLD PIPELINE ==========")
+
+    # 1. Read Silver datasets
+    print("\nReading Silver datasets...")
+
+    orders = spark.read.parquet(str(SILVER_PATH / "orders_silver"))
+    customers = spark.read.parquet(str(SILVER_PATH / "customers_silver"))
+    order_items = spark.read.parquet(str(SILVER_PATH / "order_items_silver"))
+    products = spark.read.parquet(str(SILVER_PATH / "products_silver"))
+    payments = spark.read.parquet(str(SILVER_PATH / "payments_silver"))
+    sellers = spark.read.parquet(str(SILVER_PATH / "sellers_silver"))
+    category_translation = spark.read.parquet(
+        str(SILVER_PATH / "category_translation_silver")
     )
 
-    spark.sparkContext.setLogLevel("ERROR")
+    # 2. Build Gold datasets
+    print("\nBuilding Gold Orders...")
+    gold_orders = transform_gold_orders(
+        orders, customers, payments
+    )
 
-    try:
-        # ------------------------------------------------
-        # 1. Read Silver datasets
-        # ------------------------------------------------
+    print("Building Gold Sales...")
+    gold_sales = transform_gold_sales(
+        gold_orders, order_items
+    )
 
-        print("\nReading Silver datasets...")
+    print("Building Gold Products...")
+    gold_products = transform_gold_products(
+        products, category_translation, order_items
+    )
 
-        orders = spark.read.parquet(
-            os.path.join(silver_path, "orders_silver")
-        )
-        customers = spark.read.parquet(
-            os.path.join(silver_path, "customers_silver")
-        )
-        order_items = spark.read.parquet(
-            os.path.join(silver_path, "order_items_silver")
-        )
-        products = spark.read.parquet(
-            os.path.join(silver_path, "products_silver")
-        )
-        payments = spark.read.parquet(
-            os.path.join(silver_path, "payments_silver")
-        )
-        sellers = spark.read.parquet(
-            os.path.join(silver_path, "sellers_silver")
-        )
-        category_translation = spark.read.parquet(
-            os.path.join(silver_path, "category_translation_silver")
-        )
+    print("Building Gold Customers...")
+    gold_customers = transform_gold_customers(
+        orders, customers, order_items
+    )
 
-        # ------------------------------------------------
-        # 2. Transform Gold datasets
-        # ------------------------------------------------
+    print("Building Gold Sellers...")
+    gold_sellers = transform_gold_sellers(
+        sellers, order_items
+    )
 
-        print("\nBuilding Gold Orders...")
-        gold_orders = transform_gold_orders(
-            orders, customers, payments
-        )
+    # 3. Write Gold datasets
+    print("\nWriting Gold datasets...")
 
-        print("Building Gold Sales...")
-        gold_sales = transform_gold_sales(
-            gold_orders, order_items
-        )
+    GOLD_PATH.mkdir(parents=True, exist_ok=True)
 
-        print("Building Gold Products...")
-        gold_products = transform_gold_products(
-            products, category_translation, order_items
-        )
+    gold_datasets = {
+        "gold_orders": (gold_orders, 99441),
+        "gold_sales": (gold_sales, 99441),
+        "gold_products": (gold_products, 32951),
+        "gold_customers": (gold_customers, 96096),
+        "gold_sellers": (gold_sellers, 3095)
+    }
 
-        print("Building Gold Customers...")
-        gold_customers = transform_gold_customers(
-            orders, customers, order_items
-        )
+    # 4. Validate written outputs
+    print("\n========== GOLD VALIDATION ==========")
 
-        print("Building Gold Sellers...")
-        gold_sellers = transform_gold_sellers(
-            sellers, order_items
-        )
+    for dataset_name, (dataframe, expected_count) in gold_datasets.items():
 
-        # ------------------------------------------------
-        # 3. Save Gold datasets
-        # ------------------------------------------------
+        output_path = GOLD_PATH / dataset_name
 
-        print("\nWriting Gold datasets...")
+        dataframe.write \
+            .mode("overwrite") \
+            .parquet(str(output_path))
 
-        os.makedirs(gold_path, exist_ok=True)
+        output_df = spark.read.parquet(str(output_path))
+        actual_count = output_df.count()
 
-        gold_datasets = {
-            "gold_orders": gold_orders,
-            "gold_sales": gold_sales,
-            "gold_products": gold_products,
-            "gold_customers": gold_customers,
-            "gold_sellers": gold_sellers
-        }
+        print(f"\n{dataset_name}")
+        print(f"Expected rows: {expected_count}")
+        print(f"Actual rows:   {actual_count}")
 
-        expected_counts = {
-            "gold_orders": 99441,
-            "gold_sales": 99441,
-            "gold_products": 32951,
-            "gold_customers": 96096,
-            "gold_sellers": 3095
-        }
+        if actual_count != expected_count:
+            raise ValueError(
+                f"Row count validation failed for {dataset_name}"
+            )
 
-        # ------------------------------------------------
-        # 4. Write and validate outputs
-        # ------------------------------------------------
+        print("Status: SUCCESS")
 
-        print("\nValidating Gold datasets...")
-
-        for dataset_name, dataframe in gold_datasets.items():
-
-            output_path = os.path.join(gold_path, dataset_name)
-
-            dataframe.write.mode("overwrite").parquet(output_path)
-
-            output_df = spark.read.parquet(output_path)
-            actual_count = output_df.count()
-
-            print(f"\n{dataset_name}")
-            print(f"Expected rows: {expected_counts[dataset_name]}")
-            print(f"Actual rows:   {actual_count}")
-
-            if actual_count != expected_counts[dataset_name]:
-                raise ValueError(
-                    f"Row count validation failed for {dataset_name}"
-                )
-
-            print("Status: SUCCESS")
-
-        print("\nGold pipeline completed successfully!")
-
-    finally:
-        spark.stop()
-
-
-if __name__ == "__main__":
-    run_gold_pipeline()
+    print("\nGold pipeline completed successfully!")

@@ -1,9 +1,7 @@
 
-import os
+from pathlib import Path
 
-from pyspark.sql import SparkSession
-
-from transformations.spark_silver_transformations import (
+from src.transformations.spark_silver_transformations import (
     transform_customers,
     transform_orders,
     transform_order_items,
@@ -16,132 +14,84 @@ from transformations.spark_silver_transformations import (
 )
 
 
-# Project paths
-project_root = os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__))
-)
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-bronze_path = os.path.join(project_root, "data", "bronze")
-silver_path = os.path.join(project_root, "data", "silver")
-
-os.makedirs(silver_path, exist_ok=True)
+BRONZE_PATH = PROJECT_ROOT / "data" / "bronze"
+SILVER_PATH = PROJECT_ROOT / "data" / "silver"
 
 
-# Create Spark session
-spark = (
-    SparkSession.builder
-    .appName("Olist-Silver-Pipeline")
-    .master("local[*]")
-    .getOrCreate()
-)
+def run_silver_pipeline(spark):
 
-spark.sparkContext.setLogLevel("ERROR")
+    print("\n========== SILVER PIPELINE ==========")
 
+    SILVER_PATH.mkdir(parents=True, exist_ok=True)
 
-# Dataset name and transformation function
-datasets = {
-    "customers": (
-        "olist_customers_dataset.parquet",
-        transform_customers
-    ),
-    "orders": (
-        "olist_orders_dataset.parquet",
-        transform_orders
-    ),
-    "order_items": (
-        "olist_order_items_dataset.parquet",
-        transform_order_items
-    ),
-    "products": (
-        "olist_products_dataset.parquet",
-        transform_products
-    ),
-    "payments": (
-        "olist_order_payments_dataset.parquet",
-        transform_payments
-    ),
-    "sellers": (
-        "olist_sellers_dataset.parquet",
-        transform_sellers
-    ),
-    "reviews": (
-        "olist_order_reviews_dataset.parquet",
-        transform_reviews
-    ),
-    "geolocation": (
-        "olist_geolocation_dataset.parquet",
-        transform_geolocation
-    ),
-    "category_translation": (
-        "product_category_name_translation.parquet",
-        transform_category_translation
-    )
-}
-
-
-# Execute Silver pipeline
-for dataset_name, (source_file, transformation) in datasets.items():
-
-    print(f"\nProcessing: {dataset_name}")
-
-    input_file = os.path.join(bronze_path, source_file)
-
-    output_path = os.path.join(
-        silver_path,
-        f"{dataset_name}_silver"
-    )
-
-    # Read Bronze data
-    df = spark.read.parquet(input_file)
-
-    bronze_count = df.count()
-
-    # Apply transformation
-    silver_df = transformation(df)
-
-    # Write Silver data
-    silver_df.write \
-        .mode("overwrite") \
-        .parquet(output_path)
-
-    # Verify output
-    saved_df = spark.read.parquet(output_path)
-
-    silver_count = saved_df.count()
-
-    print(f"Bronze rows: {bronze_count}")
-    print(f"Silver rows: {silver_count}")
-    print(f"Output: {output_path}")
-
-    if silver_count != bronze_count and dataset_name != "geolocation":
-        raise ValueError(
-            f"Row count mismatch for {dataset_name}"
+    datasets = {
+        "customers": (
+            "olist_customers_dataset.parquet",
+            transform_customers
+        ),
+        "orders": (
+            "olist_orders_dataset.parquet",
+            transform_orders
+        ),
+        "order_items": (
+            "olist_order_items_dataset.parquet",
+            transform_order_items
+        ),
+        "products": (
+            "olist_products_dataset.parquet",
+            transform_products
+        ),
+        "payments": (
+            "olist_order_payments_dataset.parquet",
+            transform_payments
+        ),
+        "sellers": (
+            "olist_sellers_dataset.parquet",
+            transform_sellers
+        ),
+        "reviews": (
+            "olist_order_reviews_dataset.parquet",
+            transform_reviews
+        ),
+        "geolocation": (
+            "olist_geolocation_dataset.parquet",
+            transform_geolocation
+        ),
+        "category_translation": (
+            "product_category_name_translation.parquet",
+            transform_category_translation
         )
+    }
 
-    print(f"{dataset_name} completed successfully!")
+    for dataset_name, (source_file, transformation) in datasets.items():
 
+        print(f"\nProcessing: {dataset_name}")
 
-# Final Silver layer validation
+        input_path = BRONZE_PATH / source_file
+        output_path = SILVER_PATH / f"{dataset_name}_silver"
 
-print("\n========== SILVER VALIDATION ==========")
+        bronze_df = spark.read.parquet(str(input_path))
+        bronze_count = bronze_df.count()
 
-for dataset_name in datasets:
+        silver_df = transformation(bronze_df)
 
-    output_path = os.path.join(
-        silver_path,
-        f"{dataset_name}_silver"
-    )
+        silver_df.write \
+            .mode("overwrite") \
+            .parquet(str(output_path))
 
-    df = spark.read.parquet(output_path)
+        saved_df = spark.read.parquet(str(output_path))
+        silver_count = saved_df.count()
 
-    print(f"{dataset_name}: {df.count()} rows")
+        print(f"Bronze rows: {bronze_count}")
+        print(f"Silver rows: {silver_count}")
 
-    if dataset_name in ["orders", "order_items", "reviews"]:
-        df.printSchema()
+        if silver_count != bronze_count and dataset_name != "geolocation":
+            raise ValueError(
+                f"Row count mismatch for {dataset_name}"
+            )
 
-print("\nSilver validation completed!")
+        print(f"{dataset_name}: SUCCESS")
 
-
-spark.stop()
-
-print("\nSilver pipeline completed!")
+    print("\nSilver pipeline completed successfully!")
