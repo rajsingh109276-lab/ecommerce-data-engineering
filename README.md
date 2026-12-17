@@ -1,6 +1,8 @@
-# E-Commerce Data Engineering Pipeline
+# E-Commerce Data Engineering & Analytics Project
 
-An end-to-end data engineering project built using Python, Pandas, Apache PySpark, Parquet, and DuckDB. This project processes the Brazilian Olist E-Commerce dataset through a multi-layer ETL architecture (Bronze, Silver, and Gold), performs data quality checks, and prepares analytical datasets for business intelligence.
+An end-to-end data engineering and analytics project built using Python, Pandas, Apache PySpark, Parquet, DuckDB, SQL, and Power BI.
+
+This project processes the Brazilian Olist E-Commerce dataset through a multi-layer ETL architecture (Bronze, Silver, and Gold), performs data quality checks, conducts business analysis using SQL, and presents key business insights through an interactive Power BI dashboard.
 
 ## Project Overview
 
@@ -10,41 +12,44 @@ The pipeline follows a Medallion Architecture:
 
 - **Bronze Layer:** Ingests raw CSV files and stores them in Parquet format.
 - **Silver Layer:** Performs data type conversions, data cleaning, and standardization.
-- **Gold Layer:** Creates business-oriented analytical datasets by joining and aggregating data.
+- **Gold Layer:** Creates business-oriented analytical datasets through joins and aggregations.
 
-The project also includes SQL analytics using DuckDB, centralized configuration, structured logging, and automated tests.
+The project also includes SQL analytics using DuckDB, centralized configuration, structured logging, automated tests, and an interactive Power BI dashboard.
 
 ## Architecture
 
 ```text
-              Olist Raw CSV Dataset
-                       |
-                       v
-              +------------------+
-              |  Bronze Layer    |
-              | Pandas + Parquet |
-              +------------------+
-                       |
-                       v
-              +------------------+
-              |  Silver Layer    |
-              |     PySpark      |
-              +------------------+
-                       |
-                       v
-              +------------------+
-              |   Gold Layer     |
-              |     PySpark      |
-              +------------------+
-                       |
-                       v
-             Analytics-Ready Data
-                       |
-                       v
-              +------------------+
-              |  DuckDB / SQL    |
-              | Business Analysis|
-              +------------------+
+                 Olist Raw CSV Dataset
+                          |
+                          v
+                 +------------------+
+                 |  Bronze Layer    |
+                 | Pandas + Parquet |
+                 +------------------+
+                          |
+                          v
+                 +------------------+
+                 |  Silver Layer    |
+                 |     PySpark      |
+                 +------------------+
+                          |
+                          v
+                 +------------------+
+                 |   Gold Layer     |
+                 |     PySpark      |
+                 +------------------+
+                          |
+                          v
+                Analytics-Ready Data
+                          |
+               +----------+----------+
+               |                     |
+               v                     v
+        +----------------+   +----------------+
+        | DuckDB / SQL   |   |   Power BI     |
+        | Business       |   | Interactive    |
+        | Analysis       |   | Dashboard      |
+        +----------------+   +----------------+
 ```
 
 ## Technology Stack
@@ -56,6 +61,9 @@ The project also includes SQL analytics using DuckDB, centralized configuration,
 | Apache PySpark | Distributed data transformations |
 | Parquet | Columnar data storage |
 | DuckDB | SQL-based analytics |
+| SQL | Business analysis and querying |
+| Power BI | Interactive dashboard and data visualization |
+| DAX | Dashboard calculations and measures |
 | Pytest | Automated testing |
 | Git & GitHub | Version control |
 | Jupyter Notebook | Data exploration and analysis |
@@ -124,6 +132,50 @@ Analyses include:
 - Seller performance
 - Running revenue using SQL window functions
 
+## Power BI Dashboard — Sales & Delivery Analysis
+
+An interactive Power BI dashboard built using the Gold-layer datasets to analyze Brazilian e-commerce sales, customer geography, product categories, and delivery performance.
+
+**Dataset Period:** September 2016 – September 2018
+
+### Dashboard Overview
+
+![Dashboard Overview](images/dashboard_overview.png)
+
+### Geographic Analysis
+
+![Geographic Analysis](images/geographic_analysis.png)
+
+### Delivery Performance Analysis
+
+![Delivery Analysis](images/delivery_analysis.png)
+
+### Key Dashboard Metrics
+
+| Metric | Result |
+|---|---:|
+| Total Revenue | R$ 13.59M |
+| Total Orders | 99,441 |
+| Average Order Value | R$ 136.68 |
+| Early or On-Time Delivery Rate | 93.23% |
+| Top 5 Categories Revenue Contribution | 39.74% |
+| Late Delivery Rate | 6.77% |
+| Average Late Delivery | 10.62 days |
+
+### Dashboard Insights
+
+- Total revenue generated was approximately R$ 13.59 million.
+- The top five product categories contributed approximately 39.74% of total revenue.
+- São Paulo was the leading state in revenue contribution.
+- The dashboard provides a breakdown of order delivery performance, including Early, On Time, Late, and Not Delivered orders.
+- Monthly revenue trends show variations in sales performance throughout the dataset period.
+
+**Note:** September 2018 may represent an incomplete reporting month, so its revenue decline should be interpreted with caution.
+
+**Tools:** Power BI Desktop, DAX, Parquet
+
+**Dashboard File:** `Brazilian_Ecommerce_Sales_and_Delivery_Analysis.pbix`
+
 ## Data Quality and Testing
 
 Data quality checks are performed throughout the transformation process.
@@ -154,6 +206,11 @@ ecommerce-data-engineering/
 │   ├── gold/
 │   └── processed/
 │
+├── images/
+│   ├── dashboard_overview.png
+│   ├── geographic_analysis.png
+│   └── delivery_analysis.png
+│
 ├── notebooks/
 │   ├── 01_data_exploration.ipynb
 │   ├── 02_silver_transformation.ipynb
@@ -182,6 +239,7 @@ ecommerce-data-engineering/
 │   └── data_quality_assessment.md
 │
 ├── sql/
+├── Brazilian_Ecommerce_Sales_and_Delivery_Analysis.pbix
 ├── run_pipeline.py
 ├── requirements.txt
 ├── .gitignore
@@ -201,7 +259,7 @@ ecommerce-data-engineering/
 ### 1. Clone the repository
 
 ```bash
-git clone <your-github-repository-url>
+git clone https://github.com/rajsingh109276-lab/ecommerce-data-engineering.git
 cd ecommerce-data-engineering
 ```
 
@@ -280,4 +338,4 @@ python -m pytest -v
 
 ---
 
-**Project Status:** Local end-to-end ETL pipeline implemented and tested.
+**Project Status:** Local end-to-end ETL pipeline implemented and tested, with SQL analytics and an interactive Power BI dashboard.
