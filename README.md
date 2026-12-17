@@ -238,7 +238,6 @@ ecommerce-data-engineering/
 ├── docs/
 │   └── data_quality_assessment.md
 │
-├── sql/
 ├── Brazilian_Ecommerce_Sales_and_Delivery_Analysis.pbix
 ├── run_pipeline.py
 ├── requirements.txt
